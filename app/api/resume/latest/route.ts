@@ -8,9 +8,6 @@ export async function GET() {
     return NextResponse.json(null);
   }
   const serialized = serializeId(doc);
-  if (process.env.NODE_ENV === "development") {
-    serialized.createdAt = new Date(0).toISOString();
-  }
   return NextResponse.json(serialized, {
     headers: { "Cache-Control": "public, max-age=60" },
   });

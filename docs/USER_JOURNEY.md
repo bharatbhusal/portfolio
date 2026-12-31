@@ -71,36 +71,45 @@ sequenceDiagram
 
 ### Scenario 3: Generating an ATS Resume
 
+Cooldown window: 1 day in production, 1 second in development, measured from the latest saved resume's `createdAt`.
+
 ```mermaid
 sequenceDiagram
   actor Visitor
   participant UI as Resume Builder
   participant API as /api/resume/generate
-  participant LLM as Groq LLM
+  participant LLM as OpenRouter LLM
   participant DB as MongoDB
 
   Visitor->>UI: Navigates to /resume
   UI->>DB: Fetch latest resume (GET /api/resume/latest)
   DB-->>UI: Returns existing resume (or null)
-  UI-->>UI: Stores createdAt in localStorage, starts cooldown timer
+  UI-->>UI: Computes cooldown from createdAt, starts timer
 
   alt Cooldown active
-    UI-->>Visitor: Button disabled with countdown: "Generate New Resume  ·  3:42"
+    UI-->>Visitor: Button disabled with countdown ("Generate New Resume in ...")
   else Cooldown expired
     UI-->>Visitor: Button enabled: "Generate New Resume"
   end
 
   Visitor->>UI: Clicks "Generate New Resume"
   UI->>API: POST /api/resume/generate
-  API->>API: Check per-IP rate limit (10min)
-  API->>API: Check service-wide rate limit (2hr)
-  API->>LLM: Send prompt with resume context
-  LLM-->>API: Returns ATS-optimized JSON
-  API->>DB: Save resume document
-  API-->>UI: Returns new resume
-  UI-->>UI: Saves timestamps, refreshes history
-  UI-->>Visitor: Displays new resume preview
-  UI-->>Visitor: Button disabled again with 10min countdown
+  API->>DB: Read latest resume createdAt
+  alt Last resume inside window
+    API-->>UI: 429 { error: "One resume per day is allowed" }
+    UI-->>Visitor: Shows error message (preview stays visible)
+  else Allowed
+    API-->>UI: 202 Accepted immediately (schedules after())
+    UI-->>Visitor: Shows background notice ("come back after some time...")
+    Note over API,LLM: Background via after() (bounded by maxDuration = 30 on Vercel)
+    API->>LLM: One LLM call to top-ranked free model (throughput routing)
+    LLM-->>API: Returns ATS-optimized JSON
+    API->>DB: Save resume document (on success only)
+    Visitor->>UI: Returns later / reloads page
+    UI->>DB: Fetch latest resume (GET /api/resume/latest)
+    DB-->>UI: Returns newly generated resume
+    UI-->>Visitor: Displays latest resume preview
+  end
 ```
 
 ### Scenario 4: Browsing Resume History

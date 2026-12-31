@@ -101,7 +101,7 @@ The resume builder uses OpenRouter to generate ATS-optimized resumes from your d
 #### Environment Variables
 
 ```env
-# MongoDB connection (required for resume storage and rate limiting)
+# MongoDB connection (required for resume storage)
 DATABASE_URL=mongodb+srv://<user>:<pass>@cluster.mongodb.net/portfolio?retryWrites=true
 
 # OpenRouter API key (required for LLM resume generation)
@@ -109,13 +109,16 @@ DATABASE_URL=mongodb+srv://<user>:<pass>@cluster.mongodb.net/portfolio?retryWrit
 OPENROUTER_API_KEY=sk-or-v1-yourkeyhere
 ```
 
-#### Rate Limits
+#### Generation Cooldown & Background Execution
 
-| Scope           | Window | Storage                              |
-| --------------- | ------ | ------------------------------------ |
-| Per-IP          | 10min  | MongoDB                              |
-| Service-wide    | 2hr    | In-memory (resets on server restart) |
-| Client cooldown | 10min  | localStorage                         |
+Generation is limited by the latest saved resume's `createdAt` (no per-IP or `localStorage` rate limits):
+
+| Environment | Window   | Enforced by                                                        |
+| ----------- | -------- | ------------------------------------------------------------------ |
+| Production  | 1 day    | Server (`429 One resume per day is allowed`) + client button timer |
+| Development | 1 second | Server (`429 One resume per day is allowed`) + client button timer |
+
+`POST /api/resume/generate` returns **202 Accepted** immediately and runs LLM generation in the background via Next.js `after()`, saving to MongoDB on success. Visitors are asked to come back after some time to see the latest generated resume. The route sets `maxDuration = 30`; on Vercel, `after()` shares that 30-second function budget, so if OpenRouter generation takes longer than 30s the run is terminated before saving (increase `maxDuration` on a plan that supports it if needed).
 
 #### Data Sources
 
