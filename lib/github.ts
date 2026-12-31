@@ -40,16 +40,11 @@ interface GraphQLReposData {
 }
 
 export function getGithubUsername(): string {
-  return (
-    process.env.GITHUB_USERNAME || contactInfo.social.github.split("/").pop()!
-  );
+  return process.env.GITHUB_USERNAME || contactInfo.social.github.split("/").pop()!;
 }
 
 // Dedicated central client for all GitHub API requests
-async function githubFetch<T>(
-  endpoint: string,
-  options?: RequestInit,
-): Promise<T | null> {
+async function githubFetch<T>(endpoint: string, options?: RequestInit): Promise<T | null> {
   const token = process.env.GITHUB_TOKEN;
   const headers = new Headers();
   headers.set("Accept", "application/vnd.github+json");
@@ -76,9 +71,7 @@ async function githubFetch<T>(
     });
 
     if (!response.ok) {
-      console.error(
-        `GitHub API error on ${url}: ${response.status} ${response.statusText}`,
-      );
+      console.error(`GitHub API error on ${url}: ${response.status} ${response.statusText}`);
       return null;
     }
 
@@ -116,13 +109,11 @@ async function githubGraphQLFetch<T>(
       method: "POST",
       headers,
       body: JSON.stringify({ query, variables }),
-      next: { revalidate: process.env.NODE_ENV === "development" ? 0 : 3600 },
+      next: { revalidate: process.env.NODE_ENV === "development" ? 100 : 3600 },
     });
 
     if (!response.ok) {
-      console.error(
-        `GitHub GraphQL error: ${response.status} ${response.statusText}`,
-      );
+      console.error(`GitHub GraphQL error: ${response.status} ${response.statusText}`);
       return null;
     }
 
@@ -154,9 +145,7 @@ export async function getGithubProjects(): Promise<ProjectItem[]> {
   );
 
   const mappedProjects: ProjectItem[] = visibleRepos.map((repo) => {
-    const links: ProjectLink[] = [
-      { link: repo.html_url, type: "github", icon: undefined },
-    ];
+    const links: ProjectLink[] = [{ link: repo.html_url, type: "github", icon: undefined }];
 
     if (repo.homepage) {
       links.push({ link: repo.homepage, type: "website", icon: undefined });
@@ -173,10 +162,7 @@ export async function getGithubProjects(): Promise<ProjectItem[]> {
     return {
       project: formatRepoName(repo.name),
       description: repo.description || "No description provided.",
-      tags:
-        repo.topics?.filter(
-          (t) => !shyTopics.includes(t.toLowerCase()) && t !== "pin",
-        ) || [],
+      tags: repo.topics?.filter((t) => !shyTopics.includes(t.toLowerCase()) && t !== "pin") || [],
       links,
       isFeatured,
       stars: repo.stargazers_count,
@@ -225,9 +211,7 @@ export async function getGithubProjects(): Promise<ProjectItem[]> {
   }
 
   return mappedProjects.map((project) => {
-    const repo = visibleRepos.find(
-      (r) => formatRepoName(r.name) === project.project,
-    );
+    const repo = visibleRepos.find((r) => formatRepoName(r.name) === project.project);
     if (!repo) return project;
     const commit = commitMap.get(repo.name);
     if (!commit) return project;
@@ -238,9 +222,7 @@ export async function getGithubProjects(): Promise<ProjectItem[]> {
   });
 }
 
-export async function getGithubRepoDetails(
-  repoName: string,
-): Promise<GithubRepo | null> {
+export async function getGithubRepoDetails(repoName: string): Promise<GithubRepo | null> {
   const username = getGithubUsername();
   return githubFetch<GithubRepo>(`repos/${username}/${repoName}`);
 }
@@ -256,57 +238,6 @@ export async function getGithubRepoReadme(repoName: string): Promise<string> {
     return Buffer.from(cleanBase64, "base64").toString("utf8");
   }
   return "";
-}
-
-export interface PinnedRepoWithReadme {
-  name: string;
-  description: string;
-  tags: string[];
-  links: { type: string; url: string }[];
-  readmeContent: string;
-  language: string | null;
-}
-
-export async function getGithubPinnedReposWithReadme(): Promise<
-  PinnedRepoWithReadme[]
-> {
-  const repos = await fetchGithubRepos();
-  const shyTopics = ["shy"];
-
-  const pinnedRepos = repos
-    .filter(
-      (repo) =>
-        repo.topics?.some((t) => t.toLowerCase() === "pin") &&
-        !repo.topics?.some((t) => shyTopics.includes(t.toLowerCase())),
-    )
-    .sort(
-      (a, b) =>
-        new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-    );
-
-  const results: PinnedRepoWithReadme[] = [];
-  for (const repo of pinnedRepos) {
-    const readmeRaw = await getGithubRepoReadme(repo.name);
-    const links: { type: string; url: string }[] = [
-      { type: "github", url: repo.html_url },
-    ];
-    if (repo.homepage) {
-      links.push({ type: "website", url: repo.homepage });
-    }
-    results.push({
-      name: formatRepoName(repo.name),
-      description: repo.description || "No description provided.",
-      tags:
-        repo.topics?.filter(
-          (t) => !shyTopics.includes(t.toLowerCase()) && t !== "pin",
-        ) || [],
-      links,
-      readmeContent: readmeRaw,
-      language: repo.language || null,
-    });
-  }
-
-  return results;
 }
 
 function formatRepoName(name: string): string {
