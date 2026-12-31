@@ -20,8 +20,3 @@ export async function getResumesCollection() {
   const db = await getDb();
   return db.collection("resumes");
 }
-
-export async function getRateLimitsCollection() {
-  const db = await getDb();
-  return db.collection("rate_limits");
-}

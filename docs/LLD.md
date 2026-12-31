@@ -88,8 +88,11 @@ The page list button array is derived as follows:
 ### 5. Resume LLM Client (`lib/llm.ts`)
 
 - **`generateResume(systemPrompt, userPrompt)`**: Calls OpenRouter (`/chat/completions`) using `OPENROUTER_API_KEY`.
-- Discovers available free/open text models from the OpenRouter models catalog, caches them (30 days), and picks dynamically (smallest suitable first); retries the next model on model-specific failures and refreshes cache.
-- Throws explicit errors on OpenRouter rate/credit/quota limits (e.g. 429/402) and on missing key / no available model / invalid response.
+- Discovers free text chat models from the OpenRouter models catalog and caches the ranked shortlist in memory (1 day TTL, with stale-cache fallback if the catalog fetch fails).
+- Any free text chat model is allowed (no family preference, keyword blocklist, or reasoning filter). Only excludes `openrouter/*` meta-routers and `~` duplicate alias slugs. Ranks by JSON mode support (`response_format` / `structured_outputs`), then smaller context length.
+- Picks the single top-ranked model and makes exactly one `/chat/completions` call per generation with `model` (no `models` array, no batching, no retries on 429 or invalid JSON), plus `provider: { sort: "throughput", require_parameters: true }` to pick the highest-throughput provider endpoint for that model. No `max_tokens` cap.
+- If that single call fails or returns invalid JSON, throws immediately and clears `modelCache` (in-memory only, no extra LLM call) so the next run rediscovers models from the catalog (1-day cache still used for normal runs).
+- Sets no client-side abort timeout (`AbortSignal`); execution is bounded by the route's `maxDuration` on Vercel.
 - Validates the response is JSON and contains a `work` array before returning.
 
 ### 6. Resume Context Builder (`lib/resume.ts`)
@@ -101,14 +104,19 @@ The page list button array is derived as follows:
 
 - Singleton pattern: caches `MongoClient` and `Db` across hot reloads.
 - **`getResumesCollection()`**: Returns `resumes` collection.
-- **`getRateLimitsCollection()`**: Returns `rate_limits` collection.
 - **`serializeId(doc)`**: Converts MongoDB `ObjectId` to string for client consumption.
 
-### 8. Rate Limiting (`lib/rate-limit.ts`)
+### 8. Last-Resume Generation Window (`lib/resume-policy.ts`)
 
-- **`checkApiRateLimit(ip, windowMs)`**: Per-IP 10min window via MongoDB. Upserts `lastRequest` timestamp per IP.
-- **`checkPdfRateLimit()`**: Service-wide 2hr window via in-memory variable. Resets on server restart.
-- **`extractIp(headers)`**: Reads client IP from `x-forwarded-for` header.
+- **`getResumeGenerationWindowMs(nodeEnv)`**: Returns `1_000` ms in `development` and `24 * 60 * 60 * 1000` ms (1 day) otherwise.
+- **`checkLastResumeCooldown(lastCreatedAt, nowMs, windowMs)`**: Compares the `createdAt` of the most recent document in `resumes` against `windowMs`; returns `{ allowed, retryAfterMs }`.
+- **`ONE_RESUME_PER_DAY_ERROR`**: `"One resume per day is allowed"`.
+- **`POST /api/resume/generate`** (`app/api/resume/generate/route.ts`):
+  - Exports `maxDuration = 30`.
+  - Validates `role` (400 if missing), then checks the latest `resumes` document's `createdAt`. If within the window, returns HTTP 429 `{ error: "One resume per day is allowed" }` without calling the LLM.
+  - Otherwise schedules generation inside Next.js `after()` (build context → `generateResume` → `postProcessResume` → `insertOne` into `resumes`) and immediately returns HTTP 202 `{ status: "processing", message }` with `Cache-Control: no-store`.
+  - Background errors are logged with `console.error`; failed runs do not insert into `resumes` (and therefore do not consume the daily window).
+  - Note: on Vercel, `after()` shares the function's `maxDuration` budget; locally `next dev` ignores `maxDuration`.
 
 ### 9. Resume Types (`types/resume.ts`)
 
@@ -117,8 +125,11 @@ The page list button array is derived as follows:
 - `JobRole`: Union type of 4 role strings.
 - `JOB_ROLES`: Const array for iteration.
 
-### 10. Client-Side Rate Limiting (`components/resume/ResumeBuilder.tsx`)
+### 10. Client Cooldown & Background Notice (`app/resume/components/ResumeBuilder.tsx`)
 
-- Stores two timestamps in localStorage: `resume_latest_ts` (latest resume createdAt) and `resume_user_ts` (when user last generated).
-- Computes `max(service_remaining, user_remaining)` every second.
-- Button disabled with inline countdown (`Generate New Resume  ·  3:42`) until both cooldowns expire.
+- No `localStorage` timestamps. Fetches `/api/resume/latest` on mount and computes the cooldown from `resume.createdAt` via `checkLastResumeCooldown`, ticking every second.
+- Button shows `Generate New Resume in <remaining>` while cooling down (1 day in prod, 1s locally).
+- Clicking Generate POSTs to `/api/resume/generate` (only brief `loading` state during the request; existing preview stays visible):
+  - On HTTP 202: displays the server `message` in a non-blocking info banner telling the visitor to come back after some time to see the latest generated resume.
+  - On HTTP 429 / errors: displays `error` from the server (e.g. `One resume per day is allowed`) in the error box.
+- Newly completed background resumes appear on the next page load/visit via the `/api/resume/latest` and `/api/resume/history` fetches (existing `Cache-Control` headers preserved).

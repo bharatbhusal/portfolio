@@ -64,7 +64,7 @@ route, saved under `/public/assets/`.
 - **How to get there:** Header navigation item "Resume" or direct URL
   `/resume`.
 - **What it shows:** The ATS resume builder with a "Generate New Resume"
-  button (with inline cooldown timer when rate-limited), a live HTML preview
+  button (with inline cooldown timer during the generation cooldown), a live HTML preview
   of the generated resume with green-themed section titles and right-aligned
   clickable contacts (email, phone, website), and a "Download PDF" button.
 
