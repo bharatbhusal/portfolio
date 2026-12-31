@@ -5,17 +5,13 @@
  */
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ToggleProfileQRProps {
   profileUrl: string;
@@ -28,9 +24,16 @@ const ToggleProfileQR: React.FC<ToggleProfileQRProps> = ({
   qrValue,
   name = "Profile",
 }) => {
-  const [showQR, setShowQR] = useState<boolean>(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const showQR = searchParams.get("sharing") === "1";
 
-  const toggleQR = () => setShowQR((prev) => !prev);
+  const toggleQR = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("sharing", showQR ? "0" : "1");
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   return (
     <div className="relative inline-block w-[260px] h-[260px] mb-5">
@@ -39,34 +42,23 @@ const ToggleProfileQR: React.FC<ToggleProfileQRProps> = ({
         {/* Profile Image */}
         <div
           className={`absolute inset-0 transition-all duration-500 ease-in-out ${
-            showQR
-              ? "opacity-0 scale-90 pointer-events-none"
-              : "opacity-100 scale-100"
+            showQR ? "opacity-0 scale-90 pointer-events-none" : "opacity-100 scale-100"
           }`}
         >
           <Avatar className="w-full h-full shadow-xl transition-all duration-300">
             <AvatarImage src={profileUrl} alt={name} className="object-cover" />
-            <AvatarFallback className="text-6xl bg-muted">
-              {name.charAt(0)}
-            </AvatarFallback>
+            <AvatarFallback className="text-6xl bg-muted">{name.charAt(0)}</AvatarFallback>
           </Avatar>
         </div>
 
         {/* QR Code */}
         <div
           className={`absolute inset-0 flex items-center justify-center transition-all duration-500 ease-in-out ${
-            showQR
-              ? "opacity-100 scale-100"
-              : "opacity-0 scale-90 pointer-events-none"
+            showQR ? "opacity-100 scale-100" : "opacity-0 scale-90 pointer-events-none"
           }`}
         >
           <div className="bg-white p-4 rounded-2xl shadow-2xl transition-all duration-300">
-            <QRCodeSVG
-              value={qrValue}
-              size={220}
-              level="H"
-              className="rounded-lg"
-            />
+            <QRCodeSVG value={qrValue} size={220} level="H" className="rounded-lg" />
           </div>
         </div>
       </div>
@@ -84,14 +76,8 @@ const ToggleProfileQR: React.FC<ToggleProfileQRProps> = ({
             >
               {showQR ? (
                 <Avatar className="w-12 h-12">
-                  <AvatarImage
-                    src={profileUrl}
-                    alt={name}
-                    className="object-cover"
-                  />
-                  <AvatarFallback className="text-sm">
-                    {name.charAt(0)}
-                  </AvatarFallback>
+                  <AvatarImage src={profileUrl} alt={name} className="object-cover" />
+                  <AvatarFallback className="text-sm">{name.charAt(0)}</AvatarFallback>
                 </Avatar>
               ) : (
                 <QrCode className="w-6 h-6 transition-transform duration-300" />
@@ -99,9 +85,7 @@ const ToggleProfileQR: React.FC<ToggleProfileQRProps> = ({
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>
-              {showQR ? "Show profile picture" : "Show QR code to save contact"}
-            </p>
+            <p>{showQR ? "Show profile picture" : "Show QR code to save contact"}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
