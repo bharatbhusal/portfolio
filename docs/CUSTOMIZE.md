@@ -17,7 +17,8 @@ Create a `.env` (or `.env.local`) file in the root of the project to configure y
 GITHUB_USERNAME=yourusername
 NEXT_PUBLIC_GITHUB_USERNAME=yourusername
 
-# (Optional) GitHub Token - Recommended to increase API rate limits (100 requests vs 5000 requests/hr)
+# GitHub Token - Required for latest commit messages on project cards (fetched via GitHub GraphQL).
+# Also increases API rate limits (60 unauthenticated vs 5000 authenticated requests/hr).
 # Generate one in GitHub Settings -> Developer Settings -> Personal Access Tokens (Classic or Fine-grained)
 GITHUB_TOKEN=ghp_yourpersonaltokenhere
 ```

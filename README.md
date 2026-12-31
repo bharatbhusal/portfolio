@@ -52,6 +52,9 @@ Create a `.env` (or `.env.local`) file in the root directory:
 ```env
 GITHUB_USERNAME=yourusername
 NEXT_PUBLIC_GITHUB_USERNAME=yourusername
+
+# Required for latest commit messages on project cards (fetched via GitHub GraphQL).
+# Also increases GitHub API rate limits.
 GITHUB_TOKEN=ghp_yourtokenhere
 ```
 
