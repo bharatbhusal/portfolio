@@ -1,11 +1,16 @@
 import { getRateLimitsCollection } from "./mongodb";
 
+function isLocal(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
 // Per-IP rate limit (10min) via MongoDB
 export async function checkApiRateLimit(
   ip: string,
   windowMs = 10 * 60_000,
 ): Promise<{ allowed: boolean; retryAfterMs?: number }> {
-  if (process.env.NODE_ENV === "development") return { allowed: true };
+  // Rate limiting disabled in local.
+  if (isLocal()) return { allowed: true };
 
   const col = await getRateLimitsCollection();
   const now = new Date();
@@ -13,8 +18,7 @@ export async function checkApiRateLimit(
 
   const record = await col.findOne({ ip });
   if (record && record.lastRequest > cutoff) {
-    const retryAfterMs =
-      record.lastRequest.getTime() + windowMs - now.getTime();
+    const retryAfterMs = record.lastRequest.getTime() + windowMs - now.getTime();
     return { allowed: false, retryAfterMs };
   }
 
@@ -30,7 +34,8 @@ export function checkPdfRateLimit(): {
   allowed: boolean;
   retryAfterMs?: number;
 } {
-  if (process.env.NODE_ENV === "development") return { allowed: true };
+  // Rate limiting disabled in local.
+  if (isLocal()) return { allowed: true };
 
   const now = Date.now();
   if (now - lastPdfGeneration < PDF_WINDOW_MS) {
