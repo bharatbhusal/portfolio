@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { ArrowRight, Briefcase, FolderGit2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowRight, Briefcase, FolderGit2, Save } from "lucide-react";
 import gsap from "gsap";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,8 @@ import { siteConfig } from "@/config/site-config";
 const HeroSection = () => {
   const [loaded, setLoaded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchParams = useSearchParams();
+  const isSharing = searchParams.get("sharing") === "1";
 
   useEffect(() => {
     const img = new Image();
@@ -30,13 +33,13 @@ const HeroSection = () => {
       gsap.fromTo(
         ".hero-avatar",
         { scale: 0.8, opacity: 0 },
-        { scale: 1, opacity: 1, duration: 0.6, ease: "power3.out" }
+        { scale: 1, opacity: 1, duration: 0.6, ease: "power3.out" },
       );
 
       gsap.fromTo(
         ".hero-text",
         { y: 30, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.5, ease: "power3.out", delay: 0.2 }
+        { y: 0, opacity: 1, duration: 0.5, ease: "power3.out", delay: 0.2 },
       );
 
       gsap.fromTo(
@@ -49,7 +52,7 @@ const HeroSection = () => {
           stagger: 0.05,
           ease: "power3.out",
           delay: 0.35,
-        }
+        },
       );
 
       gsap.fromTo(
@@ -62,7 +65,7 @@ const HeroSection = () => {
           stagger: 0.1,
           ease: "power3.out",
           delay: 0.5,
-        }
+        },
       );
     }, containerRef);
 
@@ -98,7 +101,7 @@ const HeroSection = () => {
         <div className="hero-avatar">
           <ToggleProfileQR
             profileUrl="/name.jpeg"
-            qrValue={`${siteConfig.url}/api/contact/vcard`}
+            qrValue={`${siteConfig.url}/?sharing=1`}
             name={contactInfo.name.full}
           />
         </div>
@@ -117,6 +120,19 @@ const HeroSection = () => {
 
         <div className="hero-social">
           <SocialLinks socialLinks={socialLinks} />
+          {isSharing && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              <Button asChild className="h-10 rounded-md gap-2 px-6">
+                <a href="/api/contact/vcard" download>
+                  <Save className="h-5 w-5" />
+                  Save contact
+                </a>
+              </Button>
+              <p className="text-xs italic text-muted-foreground">
+                Tap &quot;Save contact&quot; to add my details to your phone&apos;s contacts.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="hero-cta flex flex-wrap justify-center gap-3 my-4">

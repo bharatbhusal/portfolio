@@ -1,10 +1,12 @@
-"use client";
-
-import React from "react";
+import React, { Suspense } from "react";
 import HeroSection from "@/components/home/HeroSection";
 
 const Home: React.FC = () => {
-  return <HeroSection />;
+  return (
+    <Suspense>
+      <HeroSection />
+    </Suspense>
+  );
 };
 
 export default Home;
